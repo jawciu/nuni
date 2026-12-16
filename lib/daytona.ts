@@ -23,12 +23,15 @@ pip install -q --no-cache-dir pillow numpy torchvision transformers timm einops 
 echo "STEP weights"
 python - <<'PY'
 from transformers import AutoModelForImageSegmentation as M
-for r in ("ZhengPeng7/BiRefNet", "ZhengPeng7/BiRefNet-matting"):
-    M.from_pretrained(r, trust_remote_code=True)
+for r, revision in [
+    ("ZhengPeng7/BiRefNet", "e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4"),
+    ("ZhengPeng7/BiRefNet-matting", "eccde0a8cbdce7ac5fecfeb06340fe7b949e85d9"),
+]:
+    M.from_pretrained(r, revision=revision, trust_remote_code=True)
     print("baked", r, flush=True)
 PY
 echo "STEP serve"
-cd /opt && nohup python -m uvicorn server:app --host 0.0.0.0 --port ${PORT} > /tmp/server.log 2>&1 &
+cd /opt && nohup python -m uvicorn server:app --host 127.0.0.1 --port ${PORT} > /tmp/server.log 2>&1 &
 sleep 1
 echo "STEP done"
 `;

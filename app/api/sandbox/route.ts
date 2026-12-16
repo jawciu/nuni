@@ -1,3 +1,6 @@
+import { boundedBody } from "@/lib/request-body";
+import { canUsePaidFeatures, invitationRequired } from "@/lib/demo-access";
+import { findSessionSandbox, sandboxLabels } from "@/lib/sandbox-session";
 import { NextResponse } from "next/server";
 import { readFileSync } from "fs";
 import { join } from "path";
@@ -14,14 +17,19 @@ export const maxDuration = 60;
  * resident, which is what makes every cut-out after the first sub-second.
  */
 export async function POST(req: Request) {
-  const { action, id } = await req.json();
+  if (!canUsePaidFeatures(req)) return invitationRequired();
+  const input = await boundedBody(req, 4096);
+  if (!input) return Response.json({ error: "Request too large" }, { status: 413 });
+  const { action, id } = await input.json();
   const d = client();
 
   try {
     if (action === "create") {
-      // GPU concurrency is capped at one, so a box that is already up is the box we want
-      for await (const existing of d.list()) {
-        if (String(existing.state).toLowerCase().includes("started")) {
+      const labels = await sandboxLabels(true);
+      if (!labels) return NextResponse.json({ error: "Session unavailable" }, { status: 403 });
+      for await (const existing of d.list({ labels })) {
+        if (existing.labels.app === labels.app && existing.labels.session === labels.session &&
+            String(existing.state).toLowerCase() === "started") {
           return NextResponse.json({ id: existing.id, reused: true });
         }
       }
@@ -32,8 +40,10 @@ export async function POST(req: Request) {
           // gpuType belongs INSIDE resources. At the top level it is silently ignored and
           // you get handed an H100 at three times the price of the card you asked for.
           resources: { cpu: 8, memory: 16, disk: 40, gpu: 1, gpuType: GPU_PREFS },
+          labels,
+          public: false,
           ephemeral: true,
-          autoStopInterval: 240,
+          autoStopInterval: 30,
         } as never,
         { timeout: 300 },
       );
@@ -42,7 +52,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ id: sandbox.id });
     }
 
-    const sandbox = await d.get(id);
+    const sandbox = await findSessionSandbox(d, id);
+    if (!sandbox) return NextResponse.json({ error: "Unknown sandbox" }, { status: 404 });
 
     if (action === "install") {
       const server = readFileSync(join(process.cwd(), "sandbox", "server.py"), "utf8");
@@ -70,12 +81,7 @@ export async function POST(req: Request) {
       const text = log.result ?? "";
       const step =
         [...text.matchAll(/STEP (\w+)/g)].map((m) => m[1]).pop() ?? "starting";
-      let url: string | null = null;
-      if (ready) {
-        const link = await sandbox.getPreviewLink(PORT);
-        url = link.url;
-      }
-      return NextResponse.json({ ready, step, url, tail: text.replace(/[\x00-\x08\x0b-\x1f]/g, " ").slice(-600) });
+      return NextResponse.json({ ready, step, url: null });
     }
 
     if (action === "kill") {

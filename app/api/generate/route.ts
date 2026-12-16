@@ -1,3 +1,5 @@
+import { boundedBody } from "@/lib/request-body";
+import { canUsePaidFeatures, invitationRequired } from "@/lib/demo-access";
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 
@@ -11,7 +13,10 @@ const MODEL = process.env.NUNI_IMAGE_MODEL ?? "gpt-image-1-mini";
  * garment and skips the cut-out step entirely. Two paths in, only one of them needs isolating.
  */
 export async function POST(req: Request) {
-  const { prompt, size = "1024x1024" } = await req.json();
+  if (!canUsePaidFeatures(req)) return invitationRequired();
+  const input = await boundedBody(req, 2 * 1024 * 1024);
+  if (!input) return Response.json({ error: "Request too large" }, { status: 413 });
+  const { prompt, size = "1024x1024" } = await input.json();
   try {
     const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
     const r = await openai.images.generate({

@@ -1,3 +1,6 @@
+import { boundedBody } from "@/lib/request-body";
+import { canUsePaidFeatures, invitationRequired } from "@/lib/demo-access";
+import { findSessionSandbox } from "@/lib/sandbox-session";
 import { NextResponse } from "next/server";
 import { client, PORT } from "@/lib/daytona";
 
@@ -14,12 +17,16 @@ export const maxDuration = 60;
  * no token to juggle and the image never leaves the private network.
  */
 export async function POST(req: Request) {
-  const { id, imageB64, model = "birefnet" } = await req.json();
+  if (!canUsePaidFeatures(req)) return invitationRequired();
+  const input = await boundedBody(req, 32 * 1024 * 1024);
+  if (!input) return Response.json({ error: "Request too large" }, { status: 413 });
+  const { id, imageB64, model = "birefnet" } = await input.json();
   if (!id) return NextResponse.json({ error: "no sandbox" }, { status: 400 });
 
   try {
     const d = client();
-    const sandbox = await d.get(id);
+    const sandbox = await findSessionSandbox(d, id);
+    if (!sandbox) return NextResponse.json({ error: "Unknown sandbox" }, { status: 404 });
     const stamp = Date.now();
     const inPath = `/opt/in-${stamp}.b64`;
     const outPath = `/opt/out-${stamp}.png`;
