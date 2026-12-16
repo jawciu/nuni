@@ -264,3 +264,6 @@ blender --background --python scripts/to_glb.py
 
 ---
 
+## Live demo invitations
+
+Set `NUNI_DEMO_INVITE` to a private random code of at least 32 characters in the hosting environment. Invitees enter the code at `/access`. Access expires after eight hours. Changing the code expires existing invitations. Hosted paid features require a valid invitation. Local development on the loopback interface works without a code.

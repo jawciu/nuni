@@ -1,3 +1,5 @@
+import { boundedBody } from "@/lib/request-body";
+import { canUsePaidFeatures, invitationRequired } from "@/lib/demo-access";
 import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { MODEL, SYSTEM, TOOLS } from "@/lib/agent";
@@ -11,7 +13,10 @@ export const maxDuration = 60;
  * is doing while a cut-out or a generation is in flight.
  */
 export async function POST(req: Request) {
-  const { messages, context } = await req.json();
+  if (!canUsePaidFeatures(req)) return invitationRequired();
+  const input = await boundedBody(req, 2 * 1024 * 1024);
+  if (!input) return Response.json({ error: "Request too large" }, { status: 413 });
+  const { messages, context } = await input.json();
   try {
     const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
     const r = await anthropic.messages.create({

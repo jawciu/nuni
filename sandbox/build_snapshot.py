@@ -23,8 +23,8 @@ img = (
         "pip install --no-cache-dir pillow numpy torchvision transformers timm einops kornia "
         "huggingface_hub accelerate fastapi 'uvicorn[standard]' pydantic opencv-python-headless",
         "python -c \"from transformers import AutoModelForImageSegmentation as M; "
-        "M.from_pretrained('ZhengPeng7/BiRefNet', trust_remote_code=True); "
-        "M.from_pretrained('ZhengPeng7/BiRefNet-matting', trust_remote_code=True); "
+        "M.from_pretrained('ZhengPeng7/BiRefNet', revision='e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4', trust_remote_code=True); "
+        "M.from_pretrained('ZhengPeng7/BiRefNet-matting', revision='eccde0a8cbdce7ac5fecfeb06340fe7b949e85d9', trust_remote_code=True); "
         "print('weights baked')\"",
     )
     .add_local_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), "server.py"), "/opt/server.py")

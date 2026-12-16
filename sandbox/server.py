@@ -13,15 +13,16 @@ from transformers import AutoModelForImageSegmentation
 
 DEV = "cuda" if torch.cuda.is_available() else "cpu"
 REPOS = {
-    "birefnet": "ZhengPeng7/BiRefNet",
-    "birefnet-matting": "ZhengPeng7/BiRefNet-matting",
+    "birefnet": ("ZhengPeng7/BiRefNet", "e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4"),
+    "birefnet-matting": ("ZhengPeng7/BiRefNet-matting", "eccde0a8cbdce7ac5fecfeb06340fe7b949e85d9"),
 }
 _loaded = {}
 
 def get(name):
     name = name if name in REPOS else "birefnet"
     if name not in _loaded:
-        m = AutoModelForImageSegmentation.from_pretrained(REPOS[name], trust_remote_code=True)
+        repository, revision = REPOS[name]
+        m = AutoModelForImageSegmentation.from_pretrained(repository, revision=revision, trust_remote_code=True)
         m.to(DEV).eval()
         if DEV == "cuda":
             m.half()

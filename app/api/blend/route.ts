@@ -1,3 +1,5 @@
+import { boundedBody } from "@/lib/request-body";
+import { canUsePaidFeatures, invitationRequired } from "@/lib/demo-access";
 import { NextResponse } from "next/server";
 import OpenAI, { toFile } from "openai";
 
@@ -41,7 +43,10 @@ async function asUpload(b64: string, name: string) {
  * which because the model is given no other way to tell them apart.
  */
 export async function POST(req: Request) {
-  const { imageB64, styleB64, prompt, size = "1024x1024" } = await req.json();
+  if (!canUsePaidFeatures(req)) return invitationRequired();
+  const input = await boundedBody(req, 32 * 1024 * 1024);
+  if (!input) return Response.json({ error: "Request too large" }, { status: 413 });
+  const { imageB64, styleB64, prompt, size = "1024x1024" } = await input.json();
   if (!imageB64) return NextResponse.json({ error: "no image to work from" }, { status: 400 });
   if (!prompt) return NextResponse.json({ error: "no prompt" }, { status: 400 });
 

@@ -1,3 +1,6 @@
+import { boundedBody } from "@/lib/request-body";
+import { canUsePaidFeatures, invitationRequired } from "@/lib/demo-access";
+import { findSessionSandbox } from "@/lib/sandbox-session";
 import { NextResponse } from "next/server";
 import { readFileSync } from "fs";
 import { join } from "path";
@@ -20,7 +23,7 @@ async function refreshServer(sandbox: {
   ]);
   await sandbox.process.executeCommand("pkill -f 'uvicorn server:app' || true");
   await sandbox.process.executeCommand(
-    `cd /opt && HF_HOME=/opt/hf nohup python -m uvicorn server:app --host 0.0.0.0 --port ${PORT} > /tmp/server.log 2>&1 & echo restarted`,
+    `cd /opt && HF_HOME=/opt/hf nohup python -m uvicorn server:app --host 127.0.0.1 --port ${PORT} > /tmp/server.log 2>&1 & echo restarted`,
   );
   for (let i = 0; i < 40; i++) {
     const h = await sandbox.process
@@ -42,12 +45,16 @@ async function refreshServer(sandbox: {
  * server, where it would run next to the API keys. A disposable sandbox.
  */
 export async function POST(req: Request) {
-  const { id, imageB64, code, params = {} } = await req.json();
+  if (!canUsePaidFeatures(req)) return invitationRequired();
+  const input = await boundedBody(req, 32 * 1024 * 1024);
+  if (!input) return Response.json({ error: "Request too large" }, { status: 413 });
+  const { id, imageB64, code, params = {} } = await input.json();
   if (!id) return NextResponse.json({ error: "no sandbox" }, { status: 400 });
 
   try {
     const d = client();
-    const sandbox = await d.get(id);
+    const sandbox = await findSessionSandbox(d, id);
+    if (!sandbox) return NextResponse.json({ error: "Unknown sandbox" }, { status: 404 });
     const stamp = Date.now();
     const inPath = `/opt/tin-${stamp}.b64`;
     const codePath = `/opt/tcode-${stamp}.py`;
