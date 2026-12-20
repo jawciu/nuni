@@ -56,6 +56,9 @@ function clone<T>(v: T): T {
 /** Write a dotted path into a nested object without mutating the original. */
 function writePath<T>(obj: T, path: string, value: unknown): T {
   const keys = path.split(".");
+  // Paths come from agent-written control specs. Refuse the keys that reach an
+  // object's prototype, so a bad path can't change every object in the app.
+  if (keys.some((k) => k === "__proto__" || k === "constructor" || k === "prototype")) return obj;
   const out: any = { ...obj };
   let cur = out;
   for (let i = 0; i < keys.length - 1; i++) {
